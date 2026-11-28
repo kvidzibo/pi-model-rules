@@ -33,6 +33,7 @@ test("patterns match the model ID, or provider/id when they contain a slash", ()
 test("each bullet is one rule; continuation lines are joined and other text is rejected", () => {
 	assert.deepEqual(parseRules("- one\n  wrapped\r\n\n* two\n\t- nested\n", "a.md"), ["one wrapped", "two - nested"]);
 	for (const end of ["\n", "\r\n"]) assert.deepEqual(parseRules(`-${end}- ${end}- kept${end}`, "a.md"), ["kept"]);
+	assert.deepEqual(parseRules("\uFEFF- one\n-\n  two\n", "a.md"), ["one", "two"]);
 	assert.throws(() => parseRules("---\r\n", "a.md"), /a\.md:1:/);
 	assert.throws(() => parseRules("- one\n# Heading\n", "a.md"), /a\.md:2: expected a "- " rule/);
 	assert.throws(() => parseRules("  orphan\n", "a.md"), /a\.md:1:/);

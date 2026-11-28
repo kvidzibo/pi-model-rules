@@ -67,16 +67,18 @@ export async function listRules(dir: string, optional = false): Promise<Rule[]> 
 }
 
 /**
- * One rule per `- ` or `* ` bullet; indented lines continue the rule above; blank lines and empty bullets are skipped.
+ * One rule per `- ` or `* ` bullet; indented lines continue the bullet above, even an
+ * empty one; blank lines and bullets left empty are skipped.
  * Anything else has no place in Pi's flat rule list, so it is an error rather than a guess.
  */
 export function parseRules(text: string, file: string): string[] {
 	const rules: string[] = [];
-	text.split(/\r?\n/).forEach((raw, index) => {
+	// Editors on Windows may save a byte-order mark, which would hide the first bullet.
+	text.replace(/^\uFEFF/, "").split(/\r?\n/).forEach((raw, index) => {
 		const line = raw.trim();
 		if (!line) return;
 		if (/^[-*](\s|$)/.test(raw)) rules.push(line.slice(1).trim());
-		else if (/^\s/.test(raw) && rules.length) rules[rules.length - 1] += ` ${line}`;
+		else if (/^\s/.test(raw) && rules.length) rules[rules.length - 1] = `${rules.at(-1)} ${line}`.trim();
 		else throw new Error(`${file}:${index + 1}: expected a "- " rule or an indented continuation line`);
 	});
 	return rules.filter(Boolean);
