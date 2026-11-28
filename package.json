@@ -1,6 +1,6 @@
 {
   "name": "@kvidzibo/pi-model-rules",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Per-model rules for Pi: add instructions to the system prompt only when a matching model is active.",
   "type": "module",
   "license": "MIT",

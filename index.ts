@@ -11,13 +11,13 @@ export default function (pi: ExtensionAPI) {
 	let reported: string | undefined;
 	// Rule files are read on every run, so edits and model switches apply without /reload.
 	pi.on("before_agent_start", async (event, ctx) => {
-		const sections = event.systemPromptOptions.sections;
-		let text = "";
+		const options = event.systemPromptOptions;
+		let rules: string[] = [];
 		try {
 			if (ctx.model) {
 				// Only the unconfigured default folder may be absent; a missing custom folder is a mistake.
 				const { dir, custom } = await loadRulesDir(getAgentDir());
-				text = (await rulesFor(dir, ctx.model, !custom)).text;
+				rules = (await rulesFor(dir, ctx.model, !custom)).rules;
 			}
 			reported = undefined;
 		} catch (error) {
@@ -28,8 +28,11 @@ export default function (pi: ExtensionAPI) {
 			}
 			reported = warning;
 		}
-		if (text) sections[SECTION] = text;
-		else delete sections[SECTION];
+		// Options are rebuilt for every run, so nothing from the previous model needs removing.
+		if (!rules.length) return;
+		// Pi's <rules> section exists only in its default prompt; a custom prompt gets a section of its own.
+		if (options.customPrompt) options.sections[SECTION] = rules.map((rule) => `- ${rule}`).join("\n");
+		else options.promptGuidelines.push(...rules);
 	});
 
 	pi.registerCommand("pi-model-rules", {

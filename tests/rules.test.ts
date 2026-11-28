@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { defaultRulesDir, loadRulesDir, resolveRulesDir, saveRulesDir } from "../src/config.ts";
-import { listRules, matches, patternOf, rulesFor } from "../src/rules.ts";
+import { listRules, matches, parseRules, patternOf, rulesFor } from "../src/rules.ts";
 
 const temp = (t: { after(fn: () => void): void }) => {
 	const dir = mkdtempSync(join(tmpdir(), "pi-model-rules-"));
@@ -30,32 +30,41 @@ test("patterns match the model ID, or provider/id when they contain a slash", ()
 	assert.equal(matches("*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*a*b", { provider: "p", id: "a".repeat(5000) }), false);
 });
 
-test("matching files are concatenated least specific first; empty and non-rule files are skipped", async (t) => {
+test("each bullet is one rule; continuation lines are joined and other text is rejected", () => {
+	assert.deepEqual(parseRules("- one\n  wrapped\r\n\n* two\n\t- nested\n", "a.md"), ["one wrapped", "two - nested"]);
+	for (const end of ["\n", "\r\n"]) assert.deepEqual(parseRules(`-${end}- ${end}- kept${end}`, "a.md"), ["kept"]);
+	assert.deepEqual(parseRules("\uFEFF- one\n-\n  two\n", "a.md"), ["one", "two"]);
+	assert.throws(() => parseRules("---\r\n", "a.md"), /a\.md:1:/);
+	assert.throws(() => parseRules("- one\n# Heading\n", "a.md"), /a\.md:2: expected a "- " rule/);
+	assert.throws(() => parseRules("  orphan\n", "a.md"), /a\.md:1:/);
+});
+
+test("matching files are joined least specific first; empty and non-rule files are skipped", async (t) => {
 	const dir = temp(t);
-	writeFileSync(join(dir, "claude-fable-*.md"), "fable\n");
-	writeFileSync(join(dir, "*.md"), "\nall\n");
-	writeFileSync(join(dir, "anthropic__claude-*.md"), "anthropic");
-	writeFileSync(join(dir, "claude-*.md"), "  \n");
+	writeFileSync(join(dir, "claude-fable-*.md"), "- fable\n");
+	writeFileSync(join(dir, "*.md"), "\n- all\n");
+	writeFileSync(join(dir, "anthropic__claude-*.md"), "- anthropic");
+	writeFileSync(join(dir, "claude-*.md"), "- \n");
 	writeFileSync(join(dir, "gpt-*.md"), "gpt");
 	writeFileSync(join(dir, "notes.txt"), "ignored");
 	assert.deepEqual((await listRules(dir)).map((rule) => rule.file),
 		["*.md", "gpt-*.md", "claude-*.md", "claude-fable-*.md", "anthropic__claude-*.md"]);
 	assert.deepEqual(await rulesFor(dir, { provider: "anthropic", id: "claude-fable-5-2" }),
-		{ files: ["*.md", "claude-fable-*.md", "anthropic__claude-*.md"], text: "all\n\nfable\n\nanthropic" });
-	assert.deepEqual(await rulesFor(join(dir, "missing"), { provider: "openai", id: "gpt-5" }, true), { files: [], text: "" });
+		{ files: ["*.md", "claude-fable-*.md", "anthropic__claude-*.md"], rules: ["all", "fable", "anthropic"] });
+	assert.deepEqual(await rulesFor(join(dir, "missing"), { provider: "openai", id: "gpt-5" }, true), { files: [], rules: [] });
 	await assert.rejects(rulesFor(join(dir, "missing"), { provider: "openai", id: "gpt-5" }), /ENOENT/);
 });
 
 test("an exact model ID outranks a broader provider wildcard; only regular files are rules", async (t) => {
 	const dir = temp(t);
-	writeFileSync(join(dir, "gpt-5.md"), "exact");
-	writeFileSync(join(dir, "*__gpt-5*.md"), "broad");
+	writeFileSync(join(dir, "gpt-5.md"), "- exact");
+	writeFileSync(join(dir, "*__gpt-5*.md"), "- broad");
 	mkdirSync(join(dir, "gpt-*.md"));
 	symlinkSync(join(dir, "gpt-*.md"), join(dir, "gpt-5*.md"));
 	symlinkSync(join(dir, "gpt-5.md"), join(dir, "gpt-*5.md"));
 	symlinkSync(join(dir, "gone.md"), join(dir, "*.md"));
 	assert.deepEqual(await rulesFor(dir, { provider: "openai", id: "gpt-5" }),
-		{ files: ["*__gpt-5*.md", "gpt-*5.md", "gpt-5.md"], text: "broad\n\nexact\n\nexact" });
+		{ files: ["*__gpt-5*.md", "gpt-*5.md", "gpt-5.md"], rules: ["broad", "exact", "exact"] });
 });
 
 test("rules folder setting persists, resets, and rejects relative paths", async (t) => {
