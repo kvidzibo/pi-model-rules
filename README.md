@@ -39,10 +39,28 @@ The file name, without `.md`, is a pattern for the models the file applies to:
 - Only regular `.md` files count, including symlinks to them. Empty files are
   ignored.
 
-The text is added to the system prompt as a `<model_rules>` section, alongside
-your `AGENTS.md` rules. Files are read at the start of every run, so edits and
-model switches take effect on the next prompt without `/reload`. Switching to a
-model with no matching file removes the section.
+Each file is a flat list with one rule per `- ` bullet:
+
+```md
+- Keep answers under five lines unless asked for detail.
+- When the `delegate` tool is available, spawn `recon` before exploring
+  unfamiliar code.
+```
+
+- Indented lines continue the rule above, so long rules can wrap. Nested
+  bullets are folded into their parent rule.
+- Blank lines are ignored. Headings and other unindented text are not allowed:
+  the rules land in a flat list with no grouping, so write any condition into
+  the rule itself and name the tool a rule is about.
+
+The rules are added to the `<rules>` section of Pi's system prompt, after the
+tool rules. Pi drops a rule identical to one already listed. A custom system
+prompt has no `<rules>` section, so there they go in a `<model_rules>` section
+instead.
+
+Files are read at the start of every run, so edits and model switches take
+effect on the next prompt without `/reload`. Switching to a model with no
+matching file removes the rules.
 
 Rules also apply in print, JSON and RPC modes, and in any child Pi process that
 loads this package.
@@ -74,7 +92,8 @@ return to the default. The setting is global and stored in
 - Rules are global; there is no per-project rules folder.
 - Rule files are trusted instructions. Only point the rules folder at a
   location you control.
-- If the config, a custom rules folder or a rule file cannot be read, Pi shows
+- If the config, a custom rules folder or a rule file cannot be read, or a rule
+  file contains anything but rules, Pi shows
   a warning once and runs without model rules. `/pi-model-rules` shows the
   cause and still lets you change the folder.
 - Windows file names cannot contain `*`, so only exact-ID rule files work on a
