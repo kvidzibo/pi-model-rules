@@ -32,6 +32,8 @@ test("patterns match the model ID, or provider/id when they contain a slash", ()
 
 test("each bullet is one rule; continuation lines are joined and other text is rejected", () => {
 	assert.deepEqual(parseRules("- one\n  wrapped\r\n\n* two\n\t- nested\n", "a.md"), ["one wrapped", "two - nested"]);
+	for (const end of ["\n", "\r\n"]) assert.deepEqual(parseRules(`-${end}- ${end}- kept${end}`, "a.md"), ["kept"]);
+	assert.throws(() => parseRules("---\r\n", "a.md"), /a\.md:1:/);
 	assert.throws(() => parseRules("- one\n# Heading\n", "a.md"), /a\.md:2: expected a "- " rule/);
 	assert.throws(() => parseRules("  orphan\n", "a.md"), /a\.md:1:/);
 });
@@ -41,7 +43,7 @@ test("matching files are joined least specific first; empty and non-rule files a
 	writeFileSync(join(dir, "claude-fable-*.md"), "- fable\n");
 	writeFileSync(join(dir, "*.md"), "\n- all\n");
 	writeFileSync(join(dir, "anthropic__claude-*.md"), "- anthropic");
-	writeFileSync(join(dir, "claude-*.md"), "  \n");
+	writeFileSync(join(dir, "claude-*.md"), "- \n");
 	writeFileSync(join(dir, "gpt-*.md"), "gpt");
 	writeFileSync(join(dir, "notes.txt"), "ignored");
 	assert.deepEqual((await listRules(dir)).map((rule) => rule.file),

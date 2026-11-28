@@ -36,10 +36,10 @@ The file name, without `.md`, is a pattern for the models the file applies to:
 - All matching files apply. They are joined least specific first — fewer literal
   characters, then more wildcards — so the most specific file comes last. For
   this ordering a pattern without a provider counts as `*/pattern`.
-- Only regular `.md` files count, including symlinks to them. Empty files are
-  ignored.
+- Only regular `.md` files count, including symlinks to them. Files without
+  rules are ignored.
 
-Each file is a flat list with one rule per `- ` bullet:
+Each file is a flat list with one rule per `- ` or `* ` bullet:
 
 ```md
 - Keep answers under five lines unless asked for detail.

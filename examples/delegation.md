@@ -10,5 +10,5 @@
   files.
 - Saved parent context counts as a benefit of `delegate` even when wall time is
   equal.
-- Before the first edit of a multi-file change, state in one line whether you
-  use `delegate` or edit directly, and why.
+- When the `delegate` tool is available, state in one line before the first
+  edit of a multi-file change whether you delegate or edit directly, and why.

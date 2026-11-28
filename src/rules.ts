@@ -67,31 +67,31 @@ export async function listRules(dir: string, optional = false): Promise<Rule[]> 
 }
 
 /**
- * One rule per `- ` bullet; indented lines continue the rule above and blank lines are skipped.
+ * One rule per `- ` or `* ` bullet; indented lines continue the rule above; blank lines and empty bullets are skipped.
  * Anything else has no place in Pi's flat rule list, so it is an error rather than a guess.
  */
 export function parseRules(text: string, file: string): string[] {
 	const rules: string[] = [];
-	text.split("\n").forEach((raw, index) => {
+	text.split(/\r?\n/).forEach((raw, index) => {
 		const line = raw.trim();
 		if (!line) return;
-		if (/^[-*]\s/.test(raw)) rules.push(line.slice(1).trim());
+		if (/^[-*](\s|$)/.test(raw)) rules.push(line.slice(1).trim());
 		else if (/^\s/.test(raw) && rules.length) rules[rules.length - 1] += ` ${line}`;
 		else throw new Error(`${file}:${index + 1}: expected a "- " rule or an indented continuation line`);
 	});
 	return rules.filter(Boolean);
 }
 
-/** Rules of the non-empty rule files matching the model. */
+/** Rules of the rule files matching the model; files without rules are left out. */
 export async function rulesFor(dir: string, model: ModelRef, optional = false): Promise<{ files: string[]; rules: string[] }> {
 	const files: string[] = [];
 	const rules: string[] = [];
 	for (const rule of await listRules(dir, optional)) {
 		if (!matches(rule.pattern, model)) continue;
-		const text = await readFile(join(dir, rule.file), "utf8");
-		if (!text.trim()) continue;
+		const parsed = parseRules(await readFile(join(dir, rule.file), "utf8"), rule.file);
+		if (!parsed.length) continue;
 		files.push(rule.file);
-		rules.push(...parseRules(text, rule.file));
+		rules.push(...parsed);
 	}
 	return { files, rules };
 }
