@@ -1,7 +1,8 @@
 # Pi Model Rules
 
 Per-model rules for [Pi](https://pi.dev): like `AGENTS.md`, but each file applies
-only while a matching model is active. Inspect them with `/pi-model-rules`.
+only while a matching model is active. Add rules or replace the global
+`AGENTS.md` for selected models. Inspect both with `/pi-model-rules`.
 
 [npm](https://www.npmjs.com/package/@kvidzibo/pi-model-rules) ·
 [GitHub](https://github.com/kvidzibo/pi-model-rules) ·
@@ -73,29 +74,58 @@ itself instead of delegating it. It refers to a `delegate` tool with `recon`
 and `implement` roles from a separate extension, so adapt the names to your own
 tools rather than copying it unchanged.
 
+## Replace global AGENTS.md
+
+Put full Markdown files in `~/.pi/agent/model-agents/` or choose **Agents folder**
+in `/pi-model-rules`. This folder is separate from the additive rules folder.
+Use the same filename patterns as above. For example, `gpt-*.md` can contain
+headings, paragraphs and lists. Only the most specific match applies (last
+filename in string order for ties). Matching rules still apply separately.
+
+This replaces **all** instructions in the loaded `<agent-dir>/AGENTS.md` for
+that run. Include any safeguards you still need. Neither the file on disk nor
+project instructions change. No match means the original instructions apply.
+No global `AGENTS.md` in the prompt (e.g. `--no-context-files`, another global
+filename or `AGENTS.override.md`) means no replacement. An empty or unreadable
+winning file keeps the original rather than trying a broader pattern.
+
 ## Inspect and configure
 
-Run **`/pi-model-rules`** to see:
+The footer shows **AGENTS ↻** for a replacement, **rules +N** for the number
+of matching rule bullets before Pi deduplicates them, and **⚠ rules** on error.
+It stays hidden when nothing applies. The status refreshes on startup, model
+changes, opening the menu and each prompt.
 
-- the current model and how many rule files are active for it;
+Click the indicator in Pi's native fullscreen footer with the editor focused,
+or run **`/pi-model-rules`** in either terminal mode. Esc returns to the editor.
+The click target uses Pi's native footer component; custom footers and
+incompatible Pi layouts may only support the command.
+
+The menu shows:
+
+- the current model, global replacement (if any) and active rule files;
 - every rule file, how many available models it matches, and whether it is
   active — files that match no available model are easy to spot;
 - a file's pattern, matched models and a preview, by selecting it.
 
-Select **Rules folder** to point the package at another folder, such as one in
-a dotfiles repository. Enter an absolute or `~/` path; submit a blank value to
-return to the default. The setting is global and stored in
-`~/.pi/agent/pi-model-rules.json`.
+Select **Rules folder** or **Agents folder** to change one path. Enter an
+absolute or `~/` path; submit a blank value to reset just that folder.
+Both settings are optional in `~/.pi/agent/pi-model-rules.json`:
+
+```json
+{
+  "rulesDir": "~/dotfiles/pi/model-rules",
+  "agentsDir": "~/dotfiles/pi/model-agents"
+}
+```
 
 ## Limitations
 
 - Rules are global; there is no per-project rules folder.
-- Rule files are trusted instructions. Only point the rules folder at a
-  location you control.
-- If the config, a custom rules folder or a rule file cannot be read, or a rule
-  file contains anything but rules, Pi shows
-  a warning once and runs without model rules. `/pi-model-rules` shows the
-  cause and still lets you change the folder.
+- Both folders supply trusted instructions. Use only locations you control.
+- A broken config disables both features. Folder and file errors only disable
+  the affected feature. Pi warns on the next prompt; `/pi-model-rules` shows
+  the cause and still lets you change the folders.
 - Windows file names cannot contain `*`, so only exact-ID rule files work on a
   native Windows filesystem.
 

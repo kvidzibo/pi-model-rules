@@ -4,7 +4,9 @@ import { isAbsolute, join, resolve } from "node:path";
 
 const configPath = (agentDir: string) => join(agentDir, "pi-model-rules.json");
 
-export const defaultRulesDir = (agentDir: string) => join(agentDir, "model-rules");
+export type Folder = "rulesDir" | "agentsDir";
+export type Folders = Partial<Record<Folder, string>>;
+export const defaultFolder = (agentDir: string, key: Folder) => join(agentDir, key === "rulesDir" ? "model-rules" : "model-agents");
 
 /** Expand a leading `~`; only absolute folders are accepted. */
 export function resolveRulesDir(input: string, home = homedir()): string | undefined {
@@ -13,29 +15,34 @@ export function resolveRulesDir(input: string, home = homedir()): string | undef
 	return isAbsolute(expanded) ? resolve(expanded) : undefined;
 }
 
-export async function loadRulesDir(agentDir: string): Promise<{ dir: string; custom: boolean }> {
+export async function loadFolders(agentDir: string): Promise<Folders> {
 	const path = configPath(agentDir);
 	let text: string;
 	try {
 		text = await readFile(path, "utf8");
 	} catch (error) {
-		if ((error as NodeJS.ErrnoException).code === "ENOENT") return { dir: defaultRulesDir(agentDir), custom: false };
+		if ((error as NodeJS.ErrnoException).code === "ENOENT") return {};
 		throw error;
 	}
 	let value: unknown;
 	try { value = JSON.parse(text); } catch { value = undefined; }
-	const rulesDir = (value as { rulesDir?: unknown } | undefined)?.rulesDir;
-	const dir = typeof rulesDir === "string" ? resolveRulesDir(rulesDir) : undefined;
-	if (!dir) throw new Error(`Invalid config at ${path}: expected {"rulesDir": "<absolute path>"}`);
-	return { dir, custom: true };
+	const folders: Folders = {};
+	for (const key of ["rulesDir", "agentsDir"] as const) {
+		const input = (value as Folders | undefined)?.[key];
+		if (input === undefined) continue;
+		const dir = typeof input === "string" && resolveRulesDir(input);
+		if (!dir) throw new Error(`Invalid config at ${path}: expected an absolute path for ${key}`);
+		folders[key] = dir;
+	}
+	if (!folders.rulesDir && !folders.agentsDir) throw new Error(`Invalid config at ${path}: expected rulesDir or agentsDir`);
+	return folders;
 }
 
-/** Save a custom rules folder, or reset to the default with `undefined`. */
-export async function saveRulesDir(agentDir: string, dir: string | undefined): Promise<void> {
+export async function saveFolders(agentDir: string, folders: Folders): Promise<void> {
 	const path = configPath(agentDir);
-	if (dir === undefined) return rm(path, { force: true });
+	if (!folders.rulesDir && !folders.agentsDir) return rm(path, { force: true });
 	await mkdir(agentDir, { recursive: true });
 	const temp = `${path}.${process.pid}.tmp`;
-	await writeFile(temp, `${JSON.stringify({ rulesDir: dir }, null, 2)}\n`);
+	await writeFile(temp, `${JSON.stringify(folders, null, 2)}\n`);
 	await rename(temp, path);
 }

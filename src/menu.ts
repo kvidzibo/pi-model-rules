@@ -1,18 +1,19 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { ExtensionCommandContext } from "@earendil-works/pi-coding-agent";
-import { defaultRulesDir, loadRulesDir, resolveRulesDir, saveRulesDir } from "./config.ts";
-import { listRules, matches, rulesFor, type ModelRef, type Rule } from "./rules.ts";
+import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { defaultFolder, resolveRulesDir, saveFolders, type Folder } from "./config.ts";
+import { matches, type ModelRef, type Rule } from "./rules.ts";
+import { reason, type Profile } from "./profile.ts";
 
 const PREVIEW_LINES = 12;
 const MODEL_LIMIT = 12;
 const name = (model: ModelRef) => `${model.provider}/${model.id}`;
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
-const reason = (error: unknown) => error instanceof Error ? error.message : String(error);
+
 /** File names and rule text are shown in dialogs; drop terminal control characters, keep tabs and newlines. */
 export const visible = (text: string) => text.replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, "");
 
-async function showRule(ctx: ExtensionCommandContext, dir: string, rule: Rule, models: ModelRef[]): Promise<void> {
+async function showRule(ctx: ExtensionContext, dir: string, rule: Rule, models: ModelRef[]): Promise<void> {
 	const matched = models.filter((model) => matches(rule.pattern, model)).map(name);
 	const lines = (await readFile(join(dir, rule.file), "utf8")).trim().split("\n");
 	const more = lines.length - PREVIEW_LINES;
@@ -23,45 +24,60 @@ async function showRule(ctx: ExtensionCommandContext, dir: string, rule: Rule, m
 			? `Models: ${matched.slice(0, MODEL_LIMIT).join(", ")}${matched.length > MODEL_LIMIT ? `, +${matched.length - MODEL_LIMIT} more` : ""}`
 			: "Models: none available",
 		"",
-		...(lines[0] ? lines.slice(0, PREVIEW_LINES) : ["(empty file — ignored)"]),
+		...(lines[0] ? lines.slice(0, PREVIEW_LINES) : ["(empty file)"]),
 		...(more > 0 ? [`… ${plural(more, "more line")}`] : []),
 	].join("\n")), ["Back"]);
 }
 
-export async function showMenu(ctx: ExtensionCommandContext, agentDir: string): Promise<void> {
-	const fallback = defaultRulesDir(agentDir);
+export async function showMenu(ctx: ExtensionContext, agentDir: string, refresh: () => Promise<Profile>): Promise<void> {
 	for (;;) {
-		// A broken config or folder must not hide the row that fixes it.
-		let dir: string | undefined, custom = true, rules: Rule[] = [], active: string[] = [], problem: string | undefined;
+		const p = await refresh();
 		const current = ctx.model;
-		try {
-			({ dir, custom } = await loadRulesDir(agentDir));
-			rules = await listRules(dir, !custom);
-			if (current) active = (await rulesFor(dir, current, !custom)).files;
-		} catch (error) {
-			problem = reason(error);
-		}
-		const models: ModelRef[] = ctx.modelRegistry.getAvailable();
-		const folder = visible(`Rules folder: ${dir ?? "(invalid setting)"}${custom ? "" : " (default)"}`);
-		const rows = rules.map((rule) => {
-			const count = models.filter((model) => matches(rule.pattern, model)).length;
-			return visible(`${rule.file} — ${count ? plural(count, "model") : "no available models"}${active.includes(rule.file) ? " · active" : ""}`);
-		});
-		const choice = await ctx.ui.select(visible([
+		const models = ctx.modelRegistry.getAvailable();
+		const global = !p.globalLoaded ? "not loaded" : p.replacement ? `replaced by ${p.replacement.file}` : "default";
+		const title = visible([
 			"pi-model-rules",
-			current ? `Current model: ${name(current)} — ${plural(active.length, "rule file")} active` : "No model selected",
-			...(problem ? [`Rules not applied: ${problem}`]
-				: rules.length ? [] : ["No rule files. Add <model-id-glob>.md files to the rules folder, e.g. claude-*.md"]),
-		].join("\n")), [folder, ...rows]);
-		if (choice === undefined) return;
-		if (choice !== folder) {
-			await showRule(ctx, dir!, rules[rows.indexOf(choice)], models);
-			continue;
+			current ? `Current model: ${name(current)} — ${plural(p.active.length, "rule file")} active` : "No model selected",
+			`Global AGENTS.md: ${global}`,
+			...(p.rulesError ? [`Rules not applied: ${p.rulesError}`] : []),
+			...(p.agentsError ? [`Replacement not applied: ${p.agentsError}`] : []),
+		].join("\n"));
+
+		const files = [
+			...p.agents.map(rule => ({ label: "AGENTS", dir: p.agentsDir, rule, active: p.replacement?.file === rule.file })),
+			...p.rules.map(rule => {
+				const active = p.active.find(entry => entry.file === rule.file);
+				return { label: active ? plural(active.rules.length, "rule") : "Rules", dir: p.rulesDir, rule, active: !!active };
+			}),
+		].sort((a, b) => Number(b.active) - Number(a.active));
+		const rows = files.map(({ label, rule, active }) => {
+			const count = models.filter(model => matches(rule.pattern, model)).length;
+			return visible(`${label}: ${rule.file} — ${count ? plural(count, "model") : "no available models"}${active ? " · active" : ""}`);
+		});
+		const folders: [Folder, string][] = [["rulesDir", "Rules folder"], ["agentsDir", "Agents folder"]];
+		for (const [key, label] of folders) {
+			const path = p.configError ? "(invalid setting)" : p.folders[key] ?? `${p[key]} (default)`;
+			rows.push(visible(`${label}: ${path}`));
 		}
-		const input = await ctx.ui.input(visible(`Rules folder — absolute or ~/ path; blank resets to ${fallback}`), visible(dir ?? fallback));
-		if (input === undefined) continue;
-		const next = input.trim() ? resolveRulesDir(input) : undefined;
-		if (input.trim() && !next) ctx.ui.notify("Rules folder must be an absolute or ~/ path", "error");
-		else await saveRulesDir(agentDir, next === fallback ? undefined : next);
+		const choice = await ctx.ui.select(title, rows);
+		if (choice === undefined) return;
+		const index = rows.indexOf(choice);
+		if (index < 0) return;
+		try {
+			if (index < files.length) {
+				const { dir, rule } = files[index];
+				await showRule(ctx, dir, rule, models);
+				continue;
+			}
+			const [key, label] = folders[index - files.length];
+			const fallback = defaultFolder(agentDir, key);
+			const input = await ctx.ui.input(`${label} — trusted absolute path; blank resets to default`, visible(p.folders[key] ?? fallback));
+			if (input === undefined) continue;
+			const next = resolveRulesDir(input);
+			if (input.trim() && !next) ctx.ui.notify("Use an absolute path or ~/ path.", "error");
+			else await saveFolders(agentDir, { ...p.folders, [key]: next === fallback ? undefined : next });
+		} catch (error) {
+			ctx.ui.notify(visible(reason(error)), "error");
+		}
 	}
 }
