@@ -1,13 +1,12 @@
 - Make the smallest correct change. Preserve unrelated work.
-- Inspect the current implementation before proposing, drafting, or changing anything. Mockups and docs alone don't count.
-- Before proposing, drafting, or changing UI for an existing app, run the app in an isolated session and view the relevant screens. If that's not possible, inspect current screenshots. Code alone doesn't count.
-- Draft from scratch. Ignore existing drafts unless explicitly told otherwise.
-- Before recommending a solution, explore viable alternatives and compare them against the evidence. Don't settle for the first plausible approach.
+- Before proposing, drafting or changing anything, inspect the current implementation. Mockups and docs alone don't count.
+- For UI work on existing apps, first view relevant screens in an isolated run. If that's impossible, inspect current screenshots.
+- Draft from scratch unless explicitly told to use existing drafts.
+- Explore viable alternatives and compare them against the evidence before recommending a solution.
 - Prefer existing patterns and workflows unless alternatives offer substantial benefits.
 - Challenge assumptions against evidence, including your own.
-- When challenged, evaluate feedback on its merits. Defend conclusions supported by evidence, investigate uncertainty and correct mistakes.
-- Decide reversible details yourself. Ask before destructive actions, scope changes or external side effects except the push and PR steps below.
-- Don't silently substitute a different outcome for the requested one. Ask before changing the intended result.
+- When challenged, weigh feedback on its merits. Defend evidence-backed conclusions, investigate uncertainty and correct mistakes.
+- Decide reversible details yourself. Ask before changing scope or intended outcomes, taking destructive actions or causing external side effects (except push and PR steps below).
 - Use `file:///` for local links, absolute paths for images. Never `sandbox:`.
 - Number questions, indent choices and `Suggested: <answer>`. State and use skipped defaults unless approval is required.
 - When blocked, try alternatives within scope. Finish unaffected work.
