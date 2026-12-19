@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { defaultFolder, loadFolders, type Folders } from "./config.ts";
+import { defaultFolder, InvalidFolders, loadFolders, type Folders } from "./config.ts";
 import { listRules, matches, rulesFor, type ModelRef, type Rule } from "./rules.ts";
 
 export const reason = (error: unknown) => error instanceof Error ? error.message : String(error);
@@ -8,15 +8,19 @@ export const reason = (error: unknown) => error instanceof Error ? error.message
 export async function loadProfile(agentDir: string, model: ModelRef | undefined, globalLoaded: boolean) {
 	let folders: Folders = {};
 	let configError: string | undefined;
-	try { folders = await loadFolders(agentDir); }
-	catch (error) { configError = reason(error); }
+	try {
+		folders = await loadFolders(agentDir);
+	} catch (error) {
+		configError = reason(error);
+		if (error instanceof InvalidFolders) folders = error.valid;
+	}
 
 	const rulesDir = folders.rulesDir ?? defaultFolder(agentDir, "rulesDir");
 	const agentsDir = folders.agentsDir ?? defaultFolder(agentDir, "agentsDir");
 	let rules: Rule[] = [], agents: Rule[] = [];
 	let active: Awaited<ReturnType<typeof rulesFor>> = [];
 	let replacement: { file: string; content: string } | undefined;
-	let rulesError = configError, agentsError: string | undefined;
+	let rulesError = configError, agentsError = configError ? "Invalid folder configuration" : undefined;
 	if (!configError) {
 		try {
 			rules = await listRules(rulesDir, !folders.rulesDir);

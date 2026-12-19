@@ -15,6 +15,15 @@ export function resolveRulesDir(input: string, home = homedir()): string | undef
 	return isAbsolute(expanded) ? resolve(expanded) : undefined;
 }
 
+// Keep valid paths available to the repair menu even when the config can't be applied.
+export class InvalidFolders extends Error {
+	readonly valid: Folders;
+	constructor(message: string, valid: Folders) {
+		super(message);
+		this.valid = valid;
+	}
+}
+
 export async function loadFolders(agentDir: string): Promise<Folders> {
 	const path = configPath(agentDir);
 	let text: string;
@@ -27,13 +36,15 @@ export async function loadFolders(agentDir: string): Promise<Folders> {
 	let value: unknown;
 	try { value = JSON.parse(text); } catch { value = undefined; }
 	const folders: Folders = {};
+	const invalid: Folder[] = [];
 	for (const key of ["rulesDir", "agentsDir"] as const) {
 		const input = (value as Folders | undefined)?.[key];
 		if (input === undefined) continue;
 		const dir = typeof input === "string" && resolveRulesDir(input);
-		if (!dir) throw new Error(`Invalid config at ${path}: expected an absolute path for ${key}`);
-		folders[key] = dir;
+		if (dir) folders[key] = dir;
+		else invalid.push(key);
 	}
+	if (invalid.length) throw new InvalidFolders(`Invalid config at ${path}: expected absolute paths for ${invalid.join(", ")}`, folders);
 	if (!folders.rulesDir && !folders.agentsDir) throw new Error(`Invalid config at ${path}: expected rulesDir or agentsDir`);
 	return folders;
 }

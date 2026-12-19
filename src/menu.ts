@@ -56,7 +56,7 @@ export async function showMenu(ctx: ExtensionContext, agentDir: string, refresh:
 		});
 		const folders: [Folder, string][] = [["rulesDir", "Rules folder"], ["agentsDir", "Agents folder"]];
 		for (const [key, label] of folders) {
-			const path = p.configError ? "(invalid setting)" : p.folders[key] ?? `${p[key]} (default)`;
+			const path = p.folders[key] ?? (p.configError ? "(invalid setting)" : `${p[key]} (default)`);
 			rows.push(visible(`${label}: ${path}`));
 		}
 		const choice = await ctx.ui.select(title, rows);

@@ -71,6 +71,31 @@ test("manifest loads through Pi and model rules follow the active model", async 
 	writeFileSync(join(home, "pi-model-rules.json"), JSON.stringify({ rulesDir: join(home, "moved") }));
 	assert.deepEqual(await run("claude-fable-5-2"), none);
 	assert.match(warnings[1], /ENOENT.*model rules not applied/);
+
+	// Repairing one invalid folder must not reset the other custom path.
+	const rulesDir = join(home, "custom-rules");
+	const agentsDir = join(home, "custom-agents");
+	mkdirSync(rulesDir);
+	mkdirSync(agentsDir);
+	const config = join(home, "pi-model-rules.json");
+	writeFileSync(config, JSON.stringify({ rulesDir, agentsDir: "relative" }));
+	await run("claude-fable-5-2");
+	assert.match(warnings[2], /model rules not applied.*global AGENTS.md unchanged/);
+	let repaired = false;
+	await extension.commands.get("pi-model-rules").handler("", {
+		hasUI: true, modelRegistry: { getAvailable: () => [] },
+		ui: {
+			select: async (title: string, options: string[]) => {
+				if (repaired) return undefined;
+				assert.match(title, /Replacement not applied/);
+				assert.ok(options.includes(`Rules folder: ${rulesDir}`));
+				return options.find(row => row.startsWith("Agents folder:"));
+			},
+			input: async () => { repaired = true; return agentsDir; },
+			notify: (text: string) => assert.fail(text),
+		},
+	});
+	assert.deepEqual(JSON.parse(readFileSync(config, "utf8")), { rulesDir, agentsDir });
 });
 
 test("only the loaded global AGENTS.md is replaced, and switching models or a bad replacement restores it", async (t) => {
