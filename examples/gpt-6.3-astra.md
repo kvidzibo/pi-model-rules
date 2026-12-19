@@ -6,7 +6,7 @@
 
 ## Git
 - Use separate feature worktrees under `/tmp`. Commit only task changes.
-- Require independent review before opening PRs or integrating locally.
+- Require independent review before opening PRs or integrating locally. Re-review substantive fixes.
 - Use PRs for shared repositories. Never push directly to the default branch or merge PRs.
 
 ## Environment
