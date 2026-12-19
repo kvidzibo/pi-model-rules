@@ -97,8 +97,9 @@ For `openai/gpt-6.3-astra` on OpenRouter, use `openrouter__openai__gpt-6.3-astra
 The example follows
 [OpenAI’s Astra guidance](https://developers.openai.com/api/docs/guides/latest-model?model=gpt-6.3-astra)
 on checking assumptions and trying another approach within scope.
-Adapt the Git and environment policies, such as using `/tmp` for worktrees
-and requiring independent review, to your workflow.
+In shared repositories, it tells Astra to push the feature branch and create
+or update its PR without asking once independent review passes.
+Adapt the Git and environment policies before copying the example.
 
 ## Inspect and configure
 
