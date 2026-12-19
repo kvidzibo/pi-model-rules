@@ -3,6 +3,7 @@ import { getAgentDir, type ExtensionAPI, type ExtensionContext } from "@earendil
 import { attachFooter } from "./src/footer.ts";
 import { showMenu, visible } from "./src/menu.ts";
 import { loadProfile, reason } from "./src/profile.ts";
+import type { ModelRef } from "./src/rules.ts";
 
 export default function (pi: ExtensionAPI) {
 	const agentDir = getAgentDir();
@@ -12,6 +13,16 @@ export default function (pi: ExtensionAPI) {
 	let footer: ReturnType<typeof attachFooter> | undefined;
 	let opening = false;
 	let revision = 0;
+
+	// Offer a resolver synchronously, not prompt content on the shared bus. Previews
+	// re-read the files without changing the footer or consuming run warnings.
+	pi.events.on("pi-model-rules:preview:v1", (provide) => {
+		if (typeof provide !== "function") return;
+		provide(async (model: ModelRef, hasGlobal: boolean) => {
+			const { bullets, replacement } = await loadProfile(agentDir, model, hasGlobal);
+			return { bullets, replacement };
+		});
+	});
 
 	async function refresh(ctx: ExtensionContext) {
 		const current = ++revision;

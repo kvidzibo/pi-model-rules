@@ -21,15 +21,43 @@ async function setup(t: { after(fn: () => void): void }) {
 
 	const { loadExtensions } = await import(new URL("./core/extensions/loader.js", import.meta.resolve("@earendil-works/pi-coding-agent")).href);
 	const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
-	const result = await loadExtensions(manifest.pi.extensions.map((path: string) => join(root, path)), home);
+	const { createEventBus } = await import("@earendil-works/pi-coding-agent");
+	const events = createEventBus();
+	const result = await loadExtensions(manifest.pi.extensions.map((path: string) => join(root, path)), home, events);
 	assert.deepEqual(result.errors, []);
 	assert.equal(result.extensions.length, 1);
 	const extension = result.extensions[0];
 	assert.equal(extension.tools.size, 0);
 	assert.deepEqual([...extension.commands.keys()], ["pi-model-rules"]);
 
-	return { home, extension, start: extension.handlers.get("before_agent_start")[0] };
+	return { home, extension, events, start: extension.handlers.get("before_agent_start")[0] };
 }
+
+test("preview offers only active content, follows edits, and does not consume run warnings", async (t) => {
+	const { events, home, start } = await setup(t);
+	const model = { provider: "test", id: "claude-fable" };
+	const agentsDir = join(home, "overrides");
+	mkdirSync(agentsDir);
+	writeFileSync(join(home, "pi-model-rules.json"), JSON.stringify({ agentsDir }));
+	const file = "test__claude-fable.md";
+	writeFileSync(join(agentsDir, file), "Custom instructions");
+	let preview!: Function;
+	events.emit("pi-model-rules:preview:v1", (load: Function) => { preview = load; });
+	assert.deepEqual(await preview(model, true), {
+		bullets: ["Be terse."], replacement: { file, content: "Custom instructions" },
+	});
+	assert.deepEqual(await preview(model, false), { bullets: ["Be terse."], replacement: undefined });
+	assert.deepEqual(await preview({ ...model, id: "other" }, true), { bullets: [], replacement: undefined });
+	writeFileSync(join(home, "model-rules", "claude-*.md"), "- Edited.");
+	writeFileSync(join(agentsDir, file), "  ");
+	assert.deepEqual(await preview(model, true), { bullets: ["Edited."], replacement: undefined });
+	const warnings: string[] = [];
+	const options = { contextFiles: [{ path: join(home, "AGENTS.md"), content: "Default" }], promptGuidelines: [] };
+	await start({ systemPromptOptions: options }, { model, hasUI: true, ui: { notify: (text: string) => warnings.push(text) } });
+	assert.match(warnings[0], /empty.*AGENTS.md unchanged/);
+	assert.equal(options.contextFiles[0].content, "Default");
+	assert.deepEqual(options.promptGuidelines, ["Edited."]);
+});
 
 test("manifest loads through Pi and model rules follow the active model", async (t) => {
 	const { home, extension, start } = await setup(t);
