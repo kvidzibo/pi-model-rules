@@ -1,6 +1,6 @@
 - Make the smallest correct change. Preserve unrelated work.
 - Inspect the current implementation before proposing, drafting, or changing anything. Mockups and docs alone don't count.
-- Before proposing, drafting, or changing UI for an existing app, view the relevant screens in the running app. If that's not possible, inspect current screenshots. Code alone doesn't count.
+- Before proposing, drafting, or changing UI for an existing app, run the app in an isolated session and view the relevant screens. If that's not possible, inspect current screenshots. Code alone doesn't count.
 - Draft from scratch. Ignore existing drafts unless explicitly told otherwise.
 - Prefer existing patterns and workflows unless alternatives offer substantial benefits.
 - Challenge assumptions against evidence, including your own.
