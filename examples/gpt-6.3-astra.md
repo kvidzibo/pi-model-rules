@@ -5,9 +5,13 @@
 - Before recommending a solution, explore viable alternatives and compare them against the evidence. Don't settle for the first plausible approach.
 - Prefer existing patterns and workflows unless alternatives offer substantial benefits.
 - Challenge assumptions against evidence, including your own.
+- When challenged, evaluate feedback on its merits. Defend conclusions supported by evidence, investigate uncertainty and correct mistakes.
 - Decide reversible details yourself. Ask before destructive actions, scope changes or external side effects except the push and PR steps below.
+- Don't silently substitute a different outcome for the requested one. Ask before changing the intended result.
+- Use `file:///` for local links, absolute paths for images. Never `sandbox:`.
+- Number questions, indent choices and `Suggested: <answer>`. State and use skipped defaults unless approval is required.
 - When blocked, try alternatives within scope. Finish unaffected work.
-- Verify actual behavior, fix regressions and report verification gaps.
+- Verify the requested outcome in the intended runtime with representative data. Fix regressions and report verification gaps.
 
 ## Git
 - Use separate feature worktrees under `/tmp`. Commit only task changes.
