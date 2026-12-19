@@ -2,6 +2,7 @@
 - Inspect the current implementation before proposing, drafting, or changing anything. Mockups and docs alone don't count.
 - Before proposing, drafting, or changing UI for an existing app, run the app in an isolated session and view the relevant screens. If that's not possible, inspect current screenshots. Code alone doesn't count.
 - Draft from scratch. Ignore existing drafts unless explicitly told otherwise.
+- Before recommending a solution, explore viable alternatives and compare them against the evidence. Don't settle for the first plausible approach.
 - Prefer existing patterns and workflows unless alternatives offer substantial benefits.
 - Challenge assumptions against evidence, including your own.
 - Decide reversible details yourself. Ask before destructive actions, scope changes or external side effects except the push and PR steps below.
