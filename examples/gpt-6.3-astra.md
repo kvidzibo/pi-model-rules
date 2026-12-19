@@ -1,5 +1,6 @@
 - Make the smallest correct change. Preserve unrelated work.
 - Inspect the current implementation before proposing, drafting, or changing anything. Mockups and docs alone don't count.
+- Draft from scratch. Ignore existing drafts unless explicitly told otherwise.
 - Prefer existing patterns and workflows unless alternatives offer substantial benefits.
 - Challenge assumptions against evidence, including your own.
 - Decide reversible details yourself. Ask before destructive actions, scope changes or external side effects except the push and PR steps below.
