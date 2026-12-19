@@ -89,6 +89,12 @@ No global `AGENTS.md` in the prompt (e.g. `--no-context-files`, another global
 filename or `AGENTS.override.md`) means no replacement. An empty or unreadable
 winning file keeps the original rather than trying a broader pattern.
 
+For a minimal GPT-6.3 Astra replacement, copy
+[`examples/gpt-6.3-astra.md`](https://github.com/kvidzibo/pi-model-rules/blob/main/examples/gpt-6.3-astra.md)
+into the **Agents folder** without renaming it. It follows
+[OpenAI’s Astra guidance](https://developers.openai.com/api/docs/guides/latest-model?model=gpt-6.3-astra)
+on reassessing feedback and trying another approach without changing the goal.
+
 ## Inspect and configure
 
 The footer shows **AGENTS ↻** for a replacement, **rules +N** for the number
