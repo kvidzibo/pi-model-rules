@@ -130,6 +130,14 @@ Both settings are optional in `~/.pi/agent/pi-model-rules.json`:
 }
 ```
 
+## Extension manager preview
+
+When [pi-extension-manager](https://github.com/kvidzibo/pi-extension-manager)
+1.5.0 or newer is also loaded, its startup table and pre-request inspector can
+preview the matching replacement and rules. The `pi-model-rules:preview:v1`
+event supplies an on-demand resolver, not the prompt text. Previewing does
+not apply instructions or suppress warnings on the next run.
+
 ## Limitations
 
 - Rules are global; there is no per-project rules folder.

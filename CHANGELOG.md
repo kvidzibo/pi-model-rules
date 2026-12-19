@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0
+
+- Offer matching rules and global replacements for optional previews in
+  pi-extension-manager, without changing the prompt or footer.
+
 ## 0.3.0
 
 - Replace the loaded global `AGENTS.md` with a model-specific Markdown file
