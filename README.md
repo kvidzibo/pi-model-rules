@@ -93,7 +93,9 @@ For a minimal GPT-6.3 Astra replacement, copy
 [`examples/gpt-6.3-astra.md`](https://github.com/kvidzibo/pi-model-rules/blob/main/examples/gpt-6.3-astra.md)
 into the **Agents folder** without renaming it. It follows
 [OpenAI’s Astra guidance](https://developers.openai.com/api/docs/guides/latest-model?model=gpt-6.3-astra)
-on reassessing feedback and trying another approach without changing the goal.
+on checking assumptions and trying another approach within scope.
+Adapt the Git and environment policies, such as using `/tmp` for worktrees
+and requiring independent review, to your workflow.
 
 ## Inspect and configure
 

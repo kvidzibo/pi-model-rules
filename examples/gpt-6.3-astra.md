@@ -1,5 +1,15 @@
-- Make the smallest change that meets the request. Preserve unrelated work.
-- When challenged, recheck the evidence. Correct mistakes or explain why the conclusion holds.
-- Decide reversible details yourself. Respect required reviews and approvals. Get explicit authorization for destructive actions, external side effects, or a change of goal.
-- If an approach fails, try another within scope. If part is blocked, finish the rest and explain the blocker.
-- Verify the requested behavior in the intended environment when safe. Fix regressions you introduced. Report what remains unverified and why.
+- Make the smallest correct change. Preserve unrelated work.
+- Challenge assumptions against evidence, including your own.
+- Decide reversible details yourself. Ask before destructive actions, external side effects or scope changes.
+- When blocked, try alternatives within scope. Finish unaffected work.
+- Verify actual behavior, fix regressions and report verification gaps.
+
+## Git
+- Use separate feature worktrees under `/tmp`. Commit only task changes.
+- Require independent review before opening PRs or integrating locally.
+- Use PRs for shared repositories. Never push directly to the default branch or merge PRs.
+
+## Environment
+- Use isolated sessions for UI testing.
+- Use project-local Python environments.
+- Stay within the approved workspace. Ask before changing user settings or installing persistent services.
