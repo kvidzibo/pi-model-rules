@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0
+
+- Replace the loaded global `AGENTS.md` with a model-specific Markdown file
+  from a separate, configurable folder. Keep project context and additive rules.
+- Inspect active replacements, rule counts and errors from the footer. Click
+  the indicator in fullscreen Pi to open `/pi-model-rules`.
+
 ## 0.2.0
 
 - **Breaking:** rule files are now flat lists, one rule per `- ` bullet, added

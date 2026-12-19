@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { defaultRulesDir, loadRulesDir, resolveRulesDir, saveRulesDir } from "../src/config.ts";
+import { defaultFolder, loadFolders, resolveRulesDir, saveFolders } from "../src/config.ts";
 import { listRules, matches, parseRules, patternOf, rulesFor } from "../src/rules.ts";
 
 const temp = (t: { after(fn: () => void): void }) => {
@@ -49,10 +49,12 @@ test("matching files are joined least specific first; empty and non-rule files a
 	writeFileSync(join(dir, "notes.txt"), "ignored");
 	assert.deepEqual((await listRules(dir)).map((rule) => rule.file),
 		["*.md", "gpt-*.md", "claude-*.md", "claude-fable-*.md", "anthropic__claude-*.md"]);
-	assert.deepEqual(await rulesFor(dir, { provider: "anthropic", id: "claude-fable-5-2" }),
-		{ files: ["*.md", "claude-fable-*.md", "anthropic__claude-*.md"], rules: ["all", "fable", "anthropic"] });
-	assert.deepEqual(await rulesFor(join(dir, "missing"), { provider: "openai", id: "gpt-5" }, true), { files: [], rules: [] });
-	await assert.rejects(rulesFor(join(dir, "missing"), { provider: "openai", id: "gpt-5" }), /ENOENT/);
+	assert.deepEqual(await rulesFor(dir, { provider: "anthropic", id: "claude-fable-5-2" }, await listRules(dir)), [
+		{ file: "*.md", rules: ["all"] }, { file: "claude-fable-*.md", rules: ["fable"] },
+		{ file: "anthropic__claude-*.md", rules: ["anthropic"] },
+	]);
+	assert.deepEqual(await listRules(join(dir, "missing"), true), []);
+	await assert.rejects(listRules(join(dir, "missing")), /ENOENT/);
 });
 
 test("an exact model ID outranks a broader provider wildcard; only regular files are rules", async (t) => {
@@ -63,20 +65,24 @@ test("an exact model ID outranks a broader provider wildcard; only regular files
 	symlinkSync(join(dir, "gpt-*.md"), join(dir, "gpt-5*.md"));
 	symlinkSync(join(dir, "gpt-5.md"), join(dir, "gpt-*5.md"));
 	symlinkSync(join(dir, "gone.md"), join(dir, "*.md"));
-	assert.deepEqual(await rulesFor(dir, { provider: "openai", id: "gpt-5" }),
-		{ files: ["*__gpt-5*.md", "gpt-*5.md", "gpt-5.md"], rules: ["broad", "exact", "exact"] });
+	assert.deepEqual(await rulesFor(dir, { provider: "openai", id: "gpt-5" }, await listRules(dir)), [
+		{ file: "*__gpt-5*.md", rules: ["broad"] }, { file: "gpt-*5.md", rules: ["exact"] }, { file: "gpt-5.md", rules: ["exact"] },
+	]);
 });
 
 test("rules folder setting persists, resets, and rejects relative paths", async (t) => {
 	const agentDir = temp(t);
-	assert.deepEqual(await loadRulesDir(agentDir), { dir: defaultRulesDir(agentDir), custom: false });
+	assert.deepEqual(await loadFolders(agentDir), {});
+	assert.equal(defaultFolder(agentDir, "rulesDir"), join(agentDir, "model-rules"));
 	assert.equal(resolveRulesDir("rules"), undefined);
 	assert.equal(resolveRulesDir("~/rules", "/home/me"), "/home/me/rules");
-	await saveRulesDir(agentDir, "/srv/rules");
+	await saveFolders(agentDir, { rulesDir: "/srv/rules" });
 	assert.deepEqual(JSON.parse(readFileSync(join(agentDir, "pi-model-rules.json"), "utf8")), { rulesDir: "/srv/rules" });
-	assert.deepEqual(await loadRulesDir(agentDir), { dir: "/srv/rules", custom: true });
-	await saveRulesDir(agentDir, undefined);
-	assert.deepEqual(await loadRulesDir(agentDir), { dir: defaultRulesDir(agentDir), custom: false });
+	assert.deepEqual(await loadFolders(agentDir), { rulesDir: "/srv/rules" });
+	await saveFolders(agentDir, { ...await loadFolders(agentDir), agentsDir: "/srv/agents" });
+	assert.deepEqual(await loadFolders(agentDir), { rulesDir: "/srv/rules", agentsDir: "/srv/agents" });
+	await saveFolders(agentDir, {});
+	assert.deepEqual(await loadFolders(agentDir), {});
 	writeFileSync(join(agentDir, "pi-model-rules.json"), '{"rulesDir": "relative"}');
-	await assert.rejects(loadRulesDir(agentDir), /Invalid config/);
+	await assert.rejects(loadFolders(agentDir), /Invalid config/);
 });

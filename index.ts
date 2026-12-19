@@ -1,49 +1,81 @@
-import { getAgentDir, type ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import { loadRulesDir } from "./src/config.ts";
+import { resolve } from "node:path";
+import { getAgentDir, type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { attachFooter } from "./src/footer.ts";
 import { showMenu, visible } from "./src/menu.ts";
-import { rulesFor } from "./src/rules.ts";
-
-const SECTION = "model_rules";
-// Error messages can quote user-chosen paths; keep terminal controls out of notifications.
-const message = (error: unknown) => visible(`pi-model-rules: ${error instanceof Error ? error.message : String(error)}`).replaceAll("\n", " ");
+import { loadProfile, reason } from "./src/profile.ts";
 
 export default function (pi: ExtensionAPI) {
+	const agentDir = getAgentDir();
+	const globalPath = resolve(agentDir, "AGENTS.md");
+	let globalLoaded = false;
 	let reported: string | undefined;
-	// Rule files are read on every run, so edits and model switches apply without /reload.
+	let footer: ReturnType<typeof attachFooter> | undefined;
+	let opening = false;
+	let revision = 0;
+
+	async function refresh(ctx: ExtensionContext) {
+		const current = ++revision;
+		const profile = await loadProfile(agentDir, ctx.model, globalLoaded);
+		if (current === revision) footer?.update(profile);
+		return profile;
+	}
+
+	async function open(ctx: ExtensionContext) {
+		if (!ctx.hasUI || opening) return;
+		opening = true;
+		try {
+			await showMenu(ctx, agentDir, () => refresh(ctx));
+		} catch (error) {
+			ctx.ui.notify(visible(reason(error)), "error");
+		} finally {
+			opening = false;
+		}
+	}
+
+	pi.on("session_start", async (_event, ctx) => {
+		if (!ctx.hasUI) return;
+		// Event contexts only expose the rendered prompt. Preview availability
+		// until the first run supplies the authoritative structured file list.
+		globalLoaded = ctx.getSystemPrompt().includes(`<project_instructions path="${globalPath}">`);
+		if (ctx.mode !== "tui") return;
+		footer = attachFooter(ctx, () => void open(ctx));
+		await refresh(ctx);
+	});
+	pi.on("model_select", async (_event, ctx) => {
+		if (footer) await refresh(ctx);
+	});
+	pi.on("session_shutdown", () => {
+		revision++;
+		footer?.dispose();
+		footer = undefined;
+	});
+
 	pi.on("before_agent_start", async (event, ctx) => {
 		const options = event.systemPromptOptions;
-		let rules: string[] = [];
-		try {
-			if (ctx.model) {
-				// Only the unconfigured default folder may be absent; a missing custom folder is a mistake.
-				const { dir, custom } = await loadRulesDir(getAgentDir());
-				rules = (await rulesFor(dir, ctx.model, !custom)).rules;
-			}
-			reported = undefined;
-		} catch (error) {
-			const warning = `${message(error)} — model rules not applied`;
-			if (warning !== reported) {
-				if (ctx.hasUI) ctx.ui.notify(warning, "warning");
-				else console.error(warning);
-			}
-			reported = warning;
+		const global = options.contextFiles?.find(file => file.path === globalPath);
+		globalLoaded = !!global;
+		const profile = await refresh(ctx);
+		const issues = [
+			profile.rulesError && `${profile.rulesError} — model rules not applied`,
+			profile.agentsError && `${profile.agentsError} — global AGENTS.md unchanged`,
+		].filter(Boolean);
+		const warning = issues.length ? visible(`pi-model-rules: ${issues.join("; ")}`).replaceAll("\n", " ") : undefined;
+		if (warning && warning !== reported) {
+			if (ctx.hasUI) ctx.ui.notify(warning, "warning");
+			else console.error(warning);
 		}
-		// Options are rebuilt for every run, so nothing from the previous model needs removing.
+		reported = warning;
+
+		// Pi provides fresh options on every run. Do not edit the file on disk or project instructions.
+		if (global && profile.replacement) global.content = profile.replacement.content;
+		const rules = profile.bullets;
 		if (!rules.length) return;
-		// Pi's <rules> section exists only in its default prompt; a custom prompt gets a section of its own.
-		if (options.customPrompt) options.sections[SECTION] = rules.map((rule) => `- ${rule}`).join("\n");
+		if (options.customPrompt) options.sections.model_rules = rules.map(rule => `- ${rule}`).join("\n");
 		else options.promptGuidelines.push(...rules);
 	});
 
 	pi.registerCommand("pi-model-rules", {
-		description: "Show per-model rule files and set the rules folder",
-		handler: async (_args, ctx) => {
-			if (!ctx.hasUI) return;
-			try {
-				await showMenu(ctx, getAgentDir());
-			} catch (error) {
-				ctx.ui.notify(message(error), "error");
-			}
-		},
+		description: "Inspect model rules and global AGENTS.md replacements or change their folders",
+		handler: async (_args, ctx) => open(ctx),
 	});
 }
